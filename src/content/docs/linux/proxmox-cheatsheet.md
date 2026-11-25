@@ -79,8 +79,8 @@ pct delsnapshot 200 pre-upgrade
 Create a least-privilege Proxmox API token for OpenTofu (`bpg/proxmox`) or automation:
 
 ```bash
-# 1. Create a scoped role for LXC provisioning
-pveum role add OpenTofuLXC -privs "Datastore.AllocateSpace Datastore.Audit Pool.Allocate Sys.Audit Sys.Console Sys.Modify VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Migrate VM.Monitor VM.PowerMgmt SDN.Use"
+# 1. Create a scoped role for LXC provisioning (Proxmox VE 9+: use VM.GuestAgent.Audit instead of retired VM.Monitor)
+pveum role add OpenTofuLXC -privs "Datastore.AllocateSpace Datastore.Audit Pool.Allocate Sys.Audit Sys.Console Sys.Modify VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Migrate VM.GuestAgent.Audit VM.PowerMgmt SDN.Use"
 
 # 2. Create user and bind role
 pveum user add terraform@pve
@@ -89,6 +89,9 @@ pveum aclmod / -user terraform@pve -role OpenTofuLXC
 # 3. Generate API token (copy the printed secret immediately)
 pveum user token add terraform@pve tofu-token --privsep=0
 ```
+
+> [!NOTE]
+> Proxmox API restricts raw host bind mounts (`mp0: /srv/...`) and `device_passthrough` (`/dev/kfd`, `/dev/dri/*`) to `root@pam`. If your OpenTofu module uses those, generate a `root@pam` token instead (`pveum user token add root@pam tofu-token --privsep=0`).
 
 ---
 
