@@ -33,7 +33,8 @@ graph LR
 | **`bumuellp/cabumtain-hook`**           | Modular Git hooks: Conventional Commits, Tag Immutability, `tofu-fmt`, secret scanning.                                                 | [cabumtain-hook GitHub](https://github.com/bumuellp/cabumtain-hook)                     |
 | **`bumuellp/lights-camera-bum-action`** | 12 reusable GitHub Actions: containerized `pre-commit`, `sync-dns-record`, `decrypt-sops`, `setup-tofu-backend`, SemVer `bump-version`. | [lights-camera-bum-action GitHub](https://github.com/bumuellp/lights-camera-bum-action) |
 | **`bumuellp/bum-in-a-box`**             | Curated container images: `lint-tools` (with OpenTofu 1.13.1), `llama-proxy`, `mcpo`, `openclaw`, `vibe-trading`.                       | [bum-in-a-box GitHub](https://github.com/bumuellp/bum-in-a-box)                         |
-| **`bumuellp/tofu-bum`**                 | Generic, reusable OpenTofu infrastructure modules for Hetzner Cloud (ephemeral compute, volumes, firewalls).                            | [tofu-bum GitHub](https://github.com/bumuellp/tofu-bum)                                 |
+| **`bumuellp/tofu-bum`**                 | Generic, reusable OpenTofu infrastructure modules for Hetzner Cloud and Proxmox VE K3s LXC provisioning.                               | [tofu-bum GitHub](https://github.com/bumuellp/tofu-bum)                                 |
+| **`bumuellp/bumsible`**                 | Reusable Ansible collection (`bumuellp.bumsible`) for Debian-based K3s clusters, WireGuard full-mesh, and routed UFW hardening.         | [bumsible GitHub](https://github.com/bumuellp/bumsible)                                 |
 | **`bumuellp/mine-your-own-bum`**        | Public template repository for on-demand Minecraft crossplay servers with automatic idle shutdown and dynamic DNS.                      | [mine-your-own-bum GitHub](https://github.com/bumuellp/mine-your-own-bum)               |
 
 ---
@@ -61,4 +62,6 @@ Across all three repositories, quality is enforced at three distinct levels:
 - [Architecture: Container Images (bum-in-a-box)](./bum-in-a-box-explanation.md)
 - [Architecture: Actions Suite (lights-camera-bum-action)](./lights-camera-bum-action-explanation.md)
 - [Architecture: Git Hooks (cabumtain-hook)](./cabumtain-hook-explanation.md)
+- [Architecture: OpenTofu Modules (tofu-bum)](./tofu-bum-explanation.md)
+- [Architecture: Ansible Collection (bumsible)](./bumsible-explanation.md)
 - [Cheat Sheet: Pre-Commit Framework](../tools/pre-commit-cheatsheet.md)
