@@ -15,14 +15,21 @@ This runbook covers GitOps secret encryption using **Mozilla SOPS** with **`age`
 
 ---
 
+## 📋 Prerequisites
+
+- [ ] `sops` and `age` installed on your workstation.
+- [ ] `age` private key stored securely offline and configured as `SOPS_AGE_KEY` in CI/CD.
+
+---
+
 ## 🔐 Step 1: Configure `.sops.yaml` for Kubernetes Secrets
 
-Encrypt only `data` and `stringData` fields so Kubernetes metadata (`name`, `namespace`, `kind`) remains readable in Git diffs:
+Encrypt only `data` and `stringData` fields on `.enc.yaml` files so Kubernetes metadata (`name`, `namespace`, `kind`) remains readable in Git diffs while keeping `.example.yaml` templates unencrypted:
 
 ```yaml
 ---
 creation_rules:
-  - path_regex: k8s/.*secrets.*(\.enc)?\.ya?ml$
+  - path_regex: k8s/.*secrets.*\.enc\.ya?ml$
     encrypted_regex: "^(stringData|data)$"
     age: "age1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 ```
@@ -53,12 +60,17 @@ Kubernetes pods do not automatically restart when an `envFrom` or `secretKeyRef`
 
 ---
 
-## 🧪 Step 4: Shift-Left Secret Reference Validation
+## 🧪 Step 4: Shift-Left Secret Reference Validation & Verification
 
 Prevent silent `CreateContainerConfigError` failures by running a `pytest` gate in pre-commit and CI that:
+
 1. Renders `kustomize build k8s/overlays/production`.
 2. Extracts every `secretKeyRef`, `secretRef`, and Secret volume reference.
 3. Asserts every referenced secret name and key exists in `secrets.example.yaml` (and in `secrets.enc.yaml` when `SOPS_AGE_KEY` is present).
+
+```bash
+pytest tests/test_secret_references.py -v
+```
 
 ---
 

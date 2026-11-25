@@ -3,7 +3,7 @@ title: Reusable OpenTofu Modules (tofu-bum)
 description: Architectural overview of the tofu-bum module library covering Hetzner Cloud compute/storage/firewalls, Proxmox VE K3s LXC provisioning, and S3 state locking templates.
 sidebar:
   label: "OpenTofu Modules (tofu-bum)"
-  order: 40
+  order: 50
   badge:
     text: "Architecture"
     variant: "tip"
@@ -17,12 +17,12 @@ sidebar:
 
 ## 📦 Module Catalog
 
-| Module | Provider | Purpose |
-| :--- | :--- | :--- |
-| **`modules/hcloud-volume`** | `hetznercloud/hcloud` | Persistent block volume with delete protection and predictable device paths. |
-| **`modules/hcloud-firewall`** | `hetznercloud/hcloud` | Dynamic firewall rules with protocol, port, and CIDR filtering. |
-| **`modules/hcloud-ephemeral-server`** | `hetznercloud/hcloud` | Ephemeral compute server with automatic volume attachment and cloud-init. |
-| **`modules/proxmox-k3s-lxc`** | `bpg/proxmox` | Privileged, nesting-enabled Debian LXC container with native GPU `device_passthrough` (`/dev/kfd`, `/dev/dri/*`) and host bind mounts. |
+| Module                                | Provider              | Purpose                                                                                                                                |
+| :------------------------------------ | :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
+| **`modules/hcloud-volume`**           | `hetznercloud/hcloud` | Persistent block volume with delete protection and predictable device paths.                                                           |
+| **`modules/hcloud-firewall`**         | `hetznercloud/hcloud` | Dynamic firewall rules with protocol, port, and CIDR filtering.                                                                        |
+| **`modules/hcloud-ephemeral-server`** | `hetznercloud/hcloud` | Ephemeral compute server with automatic volume attachment and cloud-init.                                                              |
+| **`modules/proxmox-k3s-lxc`**         | `bpg/proxmox`         | Privileged, nesting-enabled Debian LXC container with native GPU `device_passthrough` (`/dev/kfd`, `/dev/dri/*`) and host bind mounts. |
 
 ---
 
@@ -50,7 +50,7 @@ module "k3s_core_lxc" {
 
 ## 🛡️ Quality Gates
 
-- Every module enforces `tofu fmt -check`, `trivy config` IaC scanning, and `trufflehog` secret scanning via `cabumtain-hook` and `lights-camera-bum-action`.
+- Every module enforces `tofu fmt -check`, `tofu validate`, `tofu test` (mocked provider unit tests), `trivy config` IaC scanning, and `trufflehog` secret scanning via `cabumtain-hook` and `lights-camera-bum-action`.
 - Standard S3 backend templates (`templates/backend-s3.tf.example`) provide native OpenTofu state locking (`use_lockfile = true`).
 
 ---

@@ -3,7 +3,7 @@ title: Proxmox VE Cheat Sheet
 description: High-density command reference for Proxmox VE LXC management (pct), template downloads (pveam), RBAC/API tokens (pveum), ZFS datasets, and systemd-boot kernel updates.
 sidebar:
   label: "Proxmox VE"
-  order: 70
+  order: 95
   badge:
     text: "Cheat Sheet"
     variant: "note"
@@ -63,14 +63,14 @@ pct delsnapshot 200 pre-upgrade
 
 ## 📦 LXC Templates (`pveam`) & Device Configuration (`pct set`)
 
-| Command | Purpose |
-| :--- | :--- |
-| `pveam update` | Refresh the local LXC template catalog index. |
-| `pveam available --section system \| grep debian-13` | Find the latest Debian 13 (Trixie) standard template. |
-| `pveam download local <template.tar.zst>` | Download template to `local` storage (`/var/lib/vz/template/cache/`). |
-| `pct list` / `pveam list local` | Verify created containers and downloaded templates. |
-| `pct set 200 -mp0 /srv/llm-models,mp=/srv/llm-models,backup=0` | Bind-mount a host directory without including it in backups. |
-| `pct set 200 -dev0 /dev/kfd,gid=993,mode=0660` | Pass through a host device node with explicit GID and permissions. |
+| Command                                                        | Purpose                                                                |
+| :------------------------------------------------------------- | :--------------------------------------------------------------------- |
+| `pveam update`                                                 | Refresh the local LXC template catalog index.                          |
+| `pveam available --section system \| grep debian-13`           | Find the latest Debian 13 (Trixie) standard template.                  |
+| `pveam download local <template.tar.zst>`                      | Download template to `local` storage (`/var/lib/vz/template/cache/`).  |
+| `pct list` / `pveam list local`                                | Verify created containers and downloaded templates.                    |
+| `pct set 200 -mp0 /srv/llm-models,mp=/srv/llm-models,backup=0` | Bind-mount a host directory without including it in backups.           |
+| `pct set 200 -dev0 /dev/kfd,gid=<render-gid>,mode=0660`        | Pass through a host device node with GID from `stat -c '%g' /dev/kfd`. |
 
 ---
 
@@ -97,15 +97,15 @@ pveum user token add terraform@pve tofu-token --privsep=0
 
 ## 💾 ZFS, Kernel Boot & VM Quick Reference
 
-| Tool / Command | Purpose |
-| :--- | :--- |
-| `zfs list` | Show all ZFS pools, datasets, and mountpoints. |
-| `zfs set atime=off rpool` | Disable access-time metadata writes on SSD/NVMe pools. |
+| Tool / Command                                                     | Purpose                                                          |
+| :----------------------------------------------------------------- | :--------------------------------------------------------------- |
+| `zfs list`                                                         | Show all ZFS pools, datasets, and mountpoints.                   |
+| `zfs set atime=off rpool`                                          | Disable access-time metadata writes on SSD/NVMe pools.           |
 | `zfs create -o compression=off -o mountpoint=/srv/data rpool/data` | Create an uncompressed dataset for pre-compressed blobs/weights. |
-| `cat /sys/module/zfs/parameters/zfs_arc_max` | Verify active ZFS ARC memory ceiling (in bytes). |
-| `proxmox-boot-tool status` | Check whether host boots via `systemd-boot` (ZFS UEFI) or GRUB. |
-| `proxmox-boot-tool refresh` | Sync `/etc/kernel/cmdline` changes to all EFI system partitions. |
-| `qm list` / `qm start <vmid>` | Equivalent CLI for KVM virtual machines (vs. `pct` for LXC). |
+| `cat /sys/module/zfs/parameters/zfs_arc_max`                       | Verify active ZFS ARC memory ceiling (in bytes).                 |
+| `proxmox-boot-tool status`                                         | Check whether host boots via `systemd-boot` (ZFS UEFI) or GRUB.  |
+| `proxmox-boot-tool refresh`                                        | Sync `/etc/kernel/cmdline` changes to all EFI system partitions. |
+| `qm list` / `qm start <vmid>`                                      | Equivalent CLI for KVM virtual machines (vs. `pct` for LXC).     |
 
 ---
 

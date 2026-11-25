@@ -15,17 +15,24 @@ This runbook describes how to run automated, zero-knowledge Kubernetes `Persiste
 
 ---
 
+## 📋 Prerequisites
+
+- [ ] K8up operator and `rclone serve restic` bridge deployed in the cluster.
+- [ ] Backup encryption keys and remote storage credentials provisioned via Kubernetes `Secret`.
+
+---
+
 ## 🏗️ Double-Layer Zero-Knowledge Architecture
 
 ```mermaid
 flowchart LR
-    PVC["Annotated PVCs\n(k8up.io/backup=true)"] -->|PreBackupPod SQLite .dump| WORKER["K8up Backup Worker\n(Restic AES-256-CTR)"]
-    WORKER -->|Encrypted chunks| RCLONE["Rclone Bridge\n(rclone serve restic)"]
-    RCLONE -->|Rclone crypt AES-256-GCM\n+ filename scrambling| CLOUD["Remote Cloud Storage"]
+    PVC["Annotated PVCs<br>(k8up.io/backup=true)"] -->|PreBackupPod SQLite .dump| WORKER["K8up Backup Worker<br>(Restic AES-256-CTR)"]
+    WORKER -->|Encrypted chunks| RCLONE["Rclone Bridge<br>(rclone serve restic)"]
+    RCLONE -->|Rclone crypt: XSalsa20-Poly1305<br>+ AES-256 EME filename scrambling| CLOUD["Remote Cloud Storage"]
 ```
 
-- **Layer 1 (Restic via K8up)**: Encrypts PVC data and verifies chunk integrity before leaving the pod.
-- **Layer 2 (Rclone `crypt`)**: Re-encrypts chunks and scrambles file/directory names so the remote storage provider sees only opaque data.
+- **Layer 1 (Restic via K8up)**: Encrypts PVC data (AES-256-CTR + Poly1305 MAC) and verifies chunk integrity before leaving the pod.
+- **Layer 2 (Rclone `crypt`)**: Re-encrypts chunks with NaCl SecretBox (XSalsa20 + Poly1305) and scrambles filenames/directories with AES-256 (EME mode).
 
 ---
 
@@ -44,12 +51,22 @@ For workloads writing to SQLite databases (such as Authelia or Open WebUI), defi
 
 ---
 
-## ⚡ Step 2: Operational Commands
+## ⚡ Step 2: Ad-Hoc Backup & Monitoring
+
+In K8up, `Schedule` resources run on cron; to trigger an immediate ad-hoc backup, create a standalone `Backup` (`k8up.io/v1`) resource (configured with `spec.backend` or operator `BACKUP_GLOBAL*` defaults):
+
+```yaml
+apiVersion: k8up.io/v1
+kind: Backup
+metadata:
+  name: manual-security-backup
+  namespace: security
+spec:
+  failedJobsHistoryLimit: 2
+  successfulJobsHistoryLimit: 2
+```
 
 ```bash
-# Trigger an immediate ad-hoc backup for a namespace schedule
-kubectl annotate schedule/security-backup-schedule -n security k8up.io/backup=now --overwrite
-
 # Monitor active schedules, backups, integrity checks, prunes, and restores
 kubectl get schedules,backups,checks,prunes,restores -A
 ```
@@ -59,10 +76,13 @@ kubectl get schedules,backups,checks,prunes,restores -A
 ## 🔄 Step 3: Declarative Disaster Recovery (`Restore`)
 
 1. **Scale down** the target workload so no process writes to the PVC during restore:
+
    ```bash
    kubectl scale deployment/app -n apps --replicas=0
    ```
-2. **Apply** a `Restore` custom resource:
+
+2. **Apply** a `Restore` custom resource (assumes operator global `BACKUP_GLOBAL*` backend defaults, or specify `spec.backend`):
+
    ```yaml
    apiVersion: k8up.io/v1
    kind: Restore
@@ -74,10 +94,13 @@ kubectl get schedules,backups,checks,prunes,restores -A
        folder:
          claimName: app-data-pvc
    ```
-3. **Wait & scale back up**:
+
+3. **Wait, scale back up, and verify**:
+
    ```bash
    kubectl get restore -n apps -w
    kubectl scale deployment/app -n apps --replicas=1
+   kubectl rollout status deployment/app -n apps --timeout=180s
    ```
 
 ---

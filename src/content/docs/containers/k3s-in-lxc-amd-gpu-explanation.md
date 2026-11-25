@@ -1,6 +1,6 @@
 ---
 title: K3s Inside Proxmox Privileged LXC with AMD APU Sharing
-description: Architectural explanation of running a K3s control plane inside a Proxmox VE 9.x privileged LXC container to share an AMD Radeon 890M iGPU and unified memory without VFIO reset bugs.
+description: Architectural explanation of running K3s inside a Proxmox VE 9.x privileged LXC to share an AMD APU without VFIO reset bugs.
 sidebar:
   label: "K3s in LXC & AMD GPU"
   order: 45
@@ -17,13 +17,13 @@ Running **K3s** with local AI inference workloads on an AMD Ryzen AI APU (such a
 
 ## ⚖️ Privileged LXC vs. KVM VM (VFIO iGPU Passthrough)
 
-| Dimension | Proxmox Privileged LXC | KVM VM + VFIO Passthrough |
-| :--- | :--- | :--- |
-| **AMD APU Reset Bug** | **Eliminated.** Host owns `amdgpu`; container/pod restarts never hang the iGPU. | **Severe.** Guest reboots routinely lock the iGPU until a hard Proxmox host power cycle. |
-| **Unified Memory (UMA/GTT)** | **Unfragmented.** Host `amdgpu` + `ttm` shares the full memory pool dynamically. | **Statically sliced.** VM RAM is locked away from the host; requires VBIOS + GOP ROM extraction. |
-| **Multi-Pod GPU Sharing** | **Native.** `/dev/kfd`, `/dev/dri/renderD128`, and `/dev/dri/card0` pass directly to K3s pods. | Isolated inside a single VM; requires host driver blacklisting. |
-| **Snapshots & Storage** | Instant copy-on-write ZFS dataset snapshots (`pct snapshot`). | Heavier VM disk snapshots; complicated by attached `hostpci` devices. |
-| **Isolation Trade-off** | Shares the host Linux kernel; mitigated via non-root pods and edge separation. | Stronger hardware/kernel boundary. |
+| Dimension                    | Proxmox Privileged LXC                                                                         | KVM VM + VFIO Passthrough                                                                        |
+| :--------------------------- | :--------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| **AMD APU Reset Bug**        | **Eliminated.** Host owns `amdgpu`; container/pod restarts never hang the iGPU.                | **Severe.** Guest reboots routinely lock the iGPU until a hard Proxmox host power cycle.         |
+| **Unified Memory (UMA/GTT)** | **Unfragmented.** Host `amdgpu` + `ttm` shares the full memory pool dynamically.               | **Statically sliced.** VM RAM is locked away from the host; requires VBIOS + GOP ROM extraction. |
+| **Multi-Pod GPU Sharing**    | **Native.** `/dev/kfd`, `/dev/dri/renderD128`, and `/dev/dri/card0` pass directly to K3s pods. | Isolated inside a single VM; requires host driver blacklisting.                                  |
+| **Snapshots & Storage**      | Instant copy-on-write ZFS dataset snapshots (`pct snapshot`).                                  | Heavier VM disk snapshots; complicated by attached `hostpci` devices.                            |
+| **Isolation Trade-off**      | Shares the host Linux kernel; mitigated via non-root pods and edge separation.                 | Stronger hardware/kernel boundary.                                                               |
 
 ---
 
@@ -32,24 +32,25 @@ Running **K3s** with local AI inference workloads on an AMD Ryzen AI APU (such a
 ```mermaid
 flowchart TB
     subgraph HOST["Proxmox VE 9.x Host (Debian 13, Kernel 6.17+, ZFS 8GB ARC)"]
-        GPU["AMD Radeon 890M (amdgpu + ttm GTT)\n/dev/kfd · /dev/dri/card0 · /dev/dri/renderD128"]
-        ZFS["ZFS Dataset: /srv/llm-models\n(compression=off, backup=0)"]
+        GPU["AMD Radeon 890M (amdgpu + ttm GTT)<br>/dev/kfd · /dev/dri/card0 · /dev/dri/renderD128"]
+        ZFS["ZFS Dataset: /srv/llm-models<br>(compression=off)"]
     end
 
     subgraph LXC["Privileged LXC (Debian 13, nesting=1, unconfined, memlock=unlimited)"]
-        PREREQ["systemd: k3s-lxc-prereqs.service\n(/dev/kmsg symlink + mount --make-rshared /)"]
+        PREREQ["systemd: k3s-lxc-prereqs.service<br>(/dev/kmsg symlink + mount --make-rshared /)"]
         K3S["K3s Control Plane (containerd + Flannel WireGuard)"]
-        POD["Non-Root AI Pods\n(runAsNonRoot: true, UID 1000, drop ALL)"]
+        POD["Non-Root AI Pods<br>(runAsNonRoot: true, UID 1000, drop ALL)"]
     end
 
     GPU -->|device_passthrough| LXC
-    ZFS -->|bind mount| LXC
+    ZFS -->|mp0 bind mount backup=0| LXC
     PREREQ --> K3S --> POD
 ```
 
 ### Mitigating the Privileged LXC Surface
+
 1. **Perimeter Separation**: Public internet traffic terminates strictly on stateless edge K3s worker nodes behind Traefik, Authelia, and CrowdSec; the LXC control plane is only reachable over a WireGuard mesh.
-2. **Non-Root Pod Hardening**: Workloads inside K3s run with `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`, and `supplementalGroups` matching the `video` and `render` GIDs.
+2. **Non-Root Pod Hardening**: Workloads inside K3s run with `runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`, and `supplementalGroups` matching the host `video` and `render` GIDs.
 3. **Unified Debian 13 OS**: Standardizing Proxmox host, the K3s LXC, and 2 GB RAM edge VPS nodes on **Debian 13 (Trixie)** eliminates `snapd` overhead (~150–250 MB idle RAM on edge nodes) and keeps `systemd`/`apt` behavior identical everywhere.
 
 ---
@@ -57,7 +58,8 @@ flowchart TB
 ## 🔧 Required LXC & Systemd Contracts
 
 ### 1. Host LXC Directives (`/etc/pve/lxc/<ctid>.conf`)
-Beyond `nesting=1` and `device_passthrough` for `/dev/kfd`, `/dev/dri/renderD128`, and `/dev/dri/card0`, GPU memory locking requires:
+
+Beyond `nesting=1` and `dev0:`/`dev1:`/`dev2:` device passthrough for `/dev/kfd`, `/dev/dri/renderD128`, and `/dev/dri/card0`, GPU memory locking requires:
 
 ```ini
 lxc.apparmor.profile: unconfined
@@ -65,6 +67,7 @@ lxc.prlimit.memlock: unlimited
 ```
 
 ### 2. Early-Boot Systemd Unit Inside LXC
+
 Kubelet requires `/dev/kmsg` (absent by default in LXC) and shared root mount propagation (`rshared`) before `k3s.service` starts:
 
 ```ini
@@ -77,7 +80,7 @@ After=local-fs.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c 'ln -sf /dev/console /dev/kmsg && mount --make-rshared /'
+ExecStart=/bin/sh -c 'test -e /dev/kmsg || ln -s /dev/console /dev/kmsg; mount --make-rshared /'
 
 [Install]
 WantedBy=multi-user.target

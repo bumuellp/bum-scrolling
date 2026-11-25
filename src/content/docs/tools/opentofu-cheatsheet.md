@@ -37,17 +37,17 @@ tofu -chdir=iac apply tfplan
 
 ## 📊 Command & Flag Matrix
 
-| Command / Flag | Syntax | Purpose / When Useful |
-| :--- | :--- | :--- |
-| **`init -backend=false`** | `tofu init -backend=false` | Validate reusable modules in CI without remote state credentials. |
-| **`init -upgrade`** | `tofu init -upgrade` | Refresh `.terraform.lock.hcl` to newest allowed provider versions. |
-| **`plan -destroy`** | `tofu plan -destroy` | Preview resource teardown before running `tofu destroy`. |
-| **`apply -target=...`** | `tofu apply -target=module.vm` | Scope an emergency apply to a single resource or module. |
-| **`state list`** | `tofu state list` | List all resources currently tracked in state. |
-| **`state show <addr>`** | `tofu state show module.k3s.proxmox_virtual_environment_container.this` | Inspect full attributes of a tracked resource. |
-| **`state mv <src> <dst>`** | `tofu state mv old_addr new_addr` | Refactor module/resource names without destroying infrastructure. |
-| **`import <addr> <id>`** | `tofu import module.lxc.resource pve/lxc/200` | Adopt existing manually created infrastructure into state. |
-| **`output -json`** | `tofu output -json` | Export outputs for downstream Ansible/CI scripts. |
+| Command / Flag             | Syntax                                                                      | Purpose / When Useful                                              |
+| :------------------------- | :-------------------------------------------------------------------------- | :----------------------------------------------------------------- |
+| **`init -backend=false`**  | `tofu init -backend=false`                                                  | Validate reusable modules in CI without remote state credentials.  |
+| **`init -upgrade`**        | `tofu init -upgrade`                                                        | Refresh `.terraform.lock.hcl` to newest allowed provider versions. |
+| **`plan -destroy`**        | `tofu plan -destroy`                                                        | Preview resource teardown before running `tofu destroy`.           |
+| **`apply -target=...`**    | `tofu apply -target=module.vm`                                              | Scope an emergency apply to a single resource or module.           |
+| **`state list`**           | `tofu state list`                                                           | List all resources currently tracked in state.                     |
+| **`state show <addr>`**    | `tofu state show module.k3s.proxmox_virtual_environment_container.this`     | Inspect full attributes of a tracked resource.                     |
+| **`state mv <src> <dst>`** | `tofu state mv old_addr new_addr`                                           | Refactor module/resource names without destroying infrastructure.  |
+| **`import <addr> <id>`**   | `tofu import module.k3s.proxmox_virtual_environment_container.this pve/200` | Adopt existing Proxmox LXC (`<node>/<vm_id>`) into state.          |
+| **`output -json`**         | `tofu output -json`                                                         | Export outputs for downstream Ansible/CI scripts.                  |
 
 ---
 
