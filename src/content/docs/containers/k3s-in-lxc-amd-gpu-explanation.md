@@ -66,6 +66,12 @@ lxc.apparmor.profile: unconfined
 lxc.prlimit.memlock: unlimited
 ```
 
+:::caution[Security Trade-off: lxc.apparmor.profile: unconfined]
+Combining `unprivileged = false` with `lxc.apparmor.profile: unconfined` disables host-side AppArmor MAC enforcement, making root inside the LXC effectively equivalent to root on the Proxmox host (a trust boundary comparable to bare-metal K3s). Keep the LXC single-tenant and rely on perimeter separation plus Kubernetes workload hardening (`runAsNonRoot`, `capabilities.drop: ["ALL"]`, `seccompProfile: RuntimeDefault`, default-deny `NetworkPolicy`).
+
+For stricter host-side defense-in-depth, replace `unconfined` with a custom Proxmox host AppArmor profile extending `lxc-container-default-with-nesting` (permitting `overlay`/`tmpfs`/`rshared` mounts, `/dev/kfd`, `/dev/dri/**`, and `/proc/sys/net/**`). Test in complain mode (`aa-complain`) and check `dmesg | grep apparmor` before enforcing, as `containerd`, K3s, or kernel upgrades can introduce new denials.
+:::
+
 ### 2. Early-Boot Systemd Unit Inside LXC
 
 Kubelet requires `/dev/kmsg` (absent by default in LXC) and shared root mount propagation (`rshared`) before `k3s.service` starts:
