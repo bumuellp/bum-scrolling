@@ -1,11 +1,13 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import mermaid from "astro-mermaid";
+import relativeDocLinks from "./src/integrations/relative-doc-links.mjs";
 
 export default defineConfig({
   site: "https://bumuellp.github.io",
   base: "/bum-scrolling",
   integrations: [
+    relativeDocLinks(),
     mermaid(),
     starlight({
       title: "Bum Scrolling",
