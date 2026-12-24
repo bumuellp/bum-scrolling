@@ -57,7 +57,24 @@ pct delsnapshot 200 pre-upgrade
 ```
 
 > [!TIP]
-> Mount large, reproducible data (such as 300 GB+ LLM weights) on a separate ZFS dataset (`rpool/llm-models`) and attach it with `backup=0` so `pct snapshot` and Proxmox backups stay fast and tiny.
+> Mount large, reproducible data (such as 300 GB+ LLM weights) on a separate ZFS dataset (`rpool/llm-models`) and bind-mount it, so Proxmox backups (`vzdump`) stay fast and small.
+
+Containers with host bind mounts need a different snapshot method:
+
+> [!CAUTION]
+> `pct snapshot` fails with `snapshot feature is not available` while the container has a host bind mount (such as `mp0: /srv/llm-models`); `backup=0` does not change that. Snapshot the rootfs dataset on the host instead. This does not save the container config (`/etc/pve/lxc/200.conf`):
+>
+> ```bash
+> # Find the rootfs dataset (default storage: rpool/data/subvol-<ctid>-disk-0)
+> pct config 200 | grep rootfs
+>
+> zfs snapshot rpool/data/subvol-200-disk-0@pre-upgrade
+>
+> # Roll back (discards all rootfs changes since the snapshot)
+> pct stop 200
+> zfs rollback rpool/data/subvol-200-disk-0@pre-upgrade
+> pct start 200
+> ```
 
 ---
 
@@ -91,7 +108,7 @@ pveum user token add terraform@pve tofu-token --privsep=0
 ```
 
 > [!NOTE]
-> Proxmox API restricts raw host bind mounts (`mp0: /srv/...`) and `device_passthrough` (`/dev/kfd`, `/dev/dri/*`) to `root@pam`. If your OpenTofu module uses those, generate a `root@pam` token instead (`pveum user token add root@pam tofu-token --privsep=0`).
+> Proxmox API restricts raw host bind mounts (`mp0: /srv/...`) and `device_passthrough` (`/dev/kfd`, `/dev/dri/*`) to `root@pam`. An API token is not enough, even one created for `root@pam`. If your OpenTofu module uses those, either log in with the `root@pam` username and password, or keep the token and set `root_ticket = true` in the `bpg/proxmox` provider's `ssh` block (needs SSH access as `root`; node-level API calls then run with full root rights).
 
 ---
 

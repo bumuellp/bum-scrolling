@@ -17,13 +17,13 @@ Running **K3s** with local AI inference workloads on an AMD Ryzen AI APU (such a
 
 ## ⚖️ Privileged LXC vs. KVM VM (VFIO iGPU Passthrough)
 
-| Dimension                    | Proxmox Privileged LXC                                                                         | KVM VM + VFIO Passthrough                                                                        |
-| :--------------------------- | :--------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
-| **AMD APU Reset Bug**        | **Eliminated.** Host owns `amdgpu`; container/pod restarts never hang the iGPU.                | **Severe.** Guest reboots routinely lock the iGPU until a hard Proxmox host power cycle.         |
-| **Unified Memory (UMA/GTT)** | **Unfragmented.** Host `amdgpu` + `ttm` shares the full memory pool dynamically.               | **Statically sliced.** VM RAM is locked away from the host; requires VBIOS + GOP ROM extraction. |
-| **Multi-Pod GPU Sharing**    | **Native.** `/dev/kfd`, `/dev/dri/renderD128`, and `/dev/dri/card0` pass directly to K3s pods. | Isolated inside a single VM; requires host driver blacklisting.                                  |
-| **Snapshots & Storage**      | Instant copy-on-write ZFS dataset snapshots (`pct snapshot`).                                  | Heavier VM disk snapshots; complicated by attached `hostpci` devices.                            |
-| **Isolation Trade-off**      | Shares the host Linux kernel; mitigated via non-root pods and edge separation.                 | Stronger hardware/kernel boundary.                                                               |
+| Dimension                    | Proxmox Privileged LXC                                                                                                                     | KVM VM + VFIO Passthrough                                                                        |
+| :--------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| **AMD APU Reset Bug**        | **Eliminated.** Host owns `amdgpu`; container/pod restarts never hang the iGPU.                                                            | **Severe.** Guest reboots routinely lock the iGPU until a hard Proxmox host power cycle.         |
+| **Unified Memory (UMA/GTT)** | **Unfragmented.** Host `amdgpu` + `ttm` shares the full memory pool dynamically.                                                           | **Statically sliced.** VM RAM is locked away from the host; requires VBIOS + GOP ROM extraction. |
+| **Multi-Pod GPU Sharing**    | **Native.** `/dev/kfd`, `/dev/dri/renderD128`, and `/dev/dri/card0` pass directly to K3s pods.                                             | Isolated inside a single VM; requires host driver blacklisting.                                  |
+| **Snapshots & Storage**      | Instant copy-on-write snapshots of the rootfs dataset (`zfs snapshot`; `pct snapshot` is unavailable while a host bind mount is attached). | Heavier VM disk snapshots; complicated by attached `hostpci` devices.                            |
+| **Isolation Trade-off**      | Shares the host Linux kernel; mitigated via non-root pods and edge separation.                                                             | Stronger hardware/kernel boundary.                                                               |
 
 ---
 
@@ -37,7 +37,7 @@ flowchart TB
     end
 
     subgraph LXC["Privileged LXC (Debian 13, nesting=1, unconfined, memlock=unlimited)"]
-        PREREQ["systemd: k3s-lxc-prereqs.service<br>(/dev/kmsg symlink + mount --make-rshared /)"]
+        PREREQ["systemd: lxc-nested-containers.service<br>(/dev/kmsg symlink + mount --make-rshared /)"]
         K3S["K3s Control Plane (containerd + Flannel WireGuard)"]
         POD["Non-Root AI Pods<br>(runAsNonRoot: true, UID 1000, drop ALL)"]
     end

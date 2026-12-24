@@ -24,7 +24,7 @@ This runbook documents key pitfalls when wiring K3s's packaged **Traefik** ingre
 
 ## 🛠️ Step 1: Customize K3s Traefik via `HelmChartConfig`
 
-K3s's built-in Helm controller automatically applies `HelmChartConfig` manifests placed in `kube-system`. Pin Traefik to edge worker nodes (`hostPort` 80/443, `service.type: ClusterIP` to avoid `svclb` port conflicts):
+K3s's built-in Helm controller automatically applies `HelmChartConfig` manifests placed in `kube-system`. Pin Traefik to edge worker nodes (`hostPort` 80/443, `service.spec.type: ClusterIP` to avoid `svclb` port conflicts):
 
 ```yaml
 apiVersion: helm.cattle.io/v1
@@ -43,16 +43,28 @@ spec:
         operator: "Exists"
         effect: "NoSchedule"
     service:
-      type: ClusterIP
+      spec:
+        type: ClusterIP
     ports:
       web:
         hostPort: 80
-        redirectTo:
-          port: websecure
+        http:
+          redirections:
+            entryPoint:
+              to: websecure
+              scheme: https
+              permanent: true
       websecure:
         hostPort: 443
-        tls:
-          enabled: true
+        http:
+          tls:
+            enabled: true
+```
+
+The `nodeSelector` needs a matching label on every edge node. Kubelet rejects `node-role.kubernetes.io/*` in `--node-label`, so add it through the API after the node has joined:
+
+```bash
+kubectl label node <edge-node> node-role.kubernetes.io/edge=true
 ```
 
 > [!CAUTION]

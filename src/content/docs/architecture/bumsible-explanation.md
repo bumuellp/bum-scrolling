@@ -17,14 +17,15 @@ sidebar:
 
 ## 📦 Collection Roles
 
-| Role                  | Target Hosts | Responsibility                                                                                                                            |
-| :-------------------- | :----------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
-| **`common`**          | All          | Installs baseline packages (`procps`, `curl`, `iptables`) and enables `net.ipv4.ip_forward` (skips reload inside LXC).                    |
-| **`host_security`**   | All          | Hardens SSH (`00-bumsible-hardening.conf`), configures admin sudoers, and applies routed UFW (`DEFAULT_FORWARD_POLICY=DROP` + CNI rules). |
-| **`wireguard_host`**  | All          | Generates keypairs on-host and renders a zero-SPOF full-mesh `wg0.conf` with tuned MTU (`1420`) as the cluster's underlay VPN.            |
-| **`k3s_lxc_prereqs`** | LXC Core     | Installs early-boot systemd unit (`/dev/kmsg` symlink + `mount --make-rshared /` before `k3s.service`) and inspects GPU device GIDs.      |
-| **`k3s_server`**      | Core         | Installs K3s control plane with `LimitMEMLOCK=infinity`, Flannel CNI (`wireguard-native` or VXLAN over `wg0`), and fetches `kubeconfig`.  |
-| **`k3s_agent`**       | Edge Workers | Joins worker nodes with configurable labels, `NoSchedule` taints, and kubelet image GC thresholds.                                        |
+| Role                        | Target Hosts | Responsibility                                                                                                                                                                                                                                         |
+| :-------------------------- | :----------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`linux_baseline`**        | All          | Installs baseline packages (`curl`, `jq`, `nftables`, `iptables`, ...) and applies the kernel parameters set in `linux_baseline_sysctls` (empty by default; set `net.ipv4.ip_forward` here on routing nodes).                                          |
+| **`host_security`**         | All          | Hardens SSH (`00-bumsible-hardening.conf`), configures admin sudoers, and manages UFW with a default-deny routed policy plus configurable forwarding rules (UFW is skipped inside containers).                                                         |
+| **`wireguard_mesh`**        | All          | Generates keypairs on-host and renders a full-mesh `wg0.conf` (default MTU `1420`) as the cluster's underlay VPN.                                                                                                                                      |
+| **`lxc_nested_containers`** | LXC Core     | Installs an early-boot systemd unit (`/dev/kmsg` symlink + `mount --make-rshared /`) and optionally reports passthrough device GIDs.                                                                                                                   |
+| **`k3s`**                   | Core & Edge  | Installs K3s as control plane (`k3s_mode: server`) or worker (`k3s_mode: agent`), with configurable Flannel backend, labels, and taints. `LimitMEMLOCK=infinity` (`k3s_memlock_infinity`) and the kubeconfig fetch (`k3s_kubeconfig_dest`) are opt-in. |
+
+The collection also ships the playbooks `harden_host`, `wireguard_mesh`, and `k3s_cluster`, which combine these roles.
 
 ---
 

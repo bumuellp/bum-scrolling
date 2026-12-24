@@ -36,9 +36,9 @@ flowchart LR
 
 ---
 
-## 📋 Step 1: Opt-In PVCs & Hot SQLite Hooks
+## 📋 Step 1: Select PVCs & Hot SQLite Hooks
 
-Annotate any `PersistentVolumeClaim` to include it in scheduled backups:
+By default, K8up backs up **every** bound `ReadWriteOnce` or `ReadWriteMany` PVC in the namespace; annotate a PVC with `k8up.io/backup: "false"` to exclude it. To make backups opt-in, set `BACKUP_SKIP_WITHOUT_ANNOTATION=true` on the operator and annotate each PVC you want to include:
 
 ```yaml
 metadata:
@@ -53,7 +53,7 @@ For workloads writing to SQLite databases (such as Authelia or Open WebUI), defi
 
 ## ⚡ Step 2: Ad-Hoc Backup & Monitoring
 
-In K8up, `Schedule` resources run on cron; to trigger an immediate ad-hoc backup, create a standalone `Backup` (`k8up.io/v1`) resource (configured with `spec.backend` or operator `BACKUP_GLOBAL*` defaults):
+In K8up, `Schedule` resources run on cron; to trigger an immediate ad-hoc backup, create a standalone `Backup` (`k8up.io/v1`) resource in the workload's namespace. K8up's global backend defaults only cover S3, so the Rclone REST bridge must be set in `spec.backend` (adjust the example URL and `Secret` to your deployment):
 
 ```yaml
 apiVersion: k8up.io/v1
@@ -64,6 +64,12 @@ metadata:
 spec:
   failedJobsHistoryLimit: 2
   successfulJobsHistoryLimit: 2
+  backend:
+    repoPasswordSecretRef:
+      name: restic-repo
+      key: password
+    rest:
+      url: http://rclone-bridge.backup.svc.cluster.local:8080/security
 ```
 
 ```bash
@@ -81,7 +87,7 @@ kubectl get schedules,backups,checks,prunes,restores -A
    kubectl scale deployment/app -n apps --replicas=0
    ```
 
-2. **Apply** a `Restore` custom resource (assumes operator global `BACKUP_GLOBAL*` backend defaults, or specify `spec.backend`):
+2. **Apply** a `Restore` custom resource pointing at the same repository as the backup:
 
    ```yaml
    apiVersion: k8up.io/v1
@@ -93,6 +99,12 @@ kubectl get schedules,backups,checks,prunes,restores -A
      restoreMethod:
        folder:
          claimName: app-data-pvc
+     backend:
+       repoPasswordSecretRef:
+         name: restic-repo
+         key: password
+       rest:
+         url: http://rclone-bridge.backup.svc.cluster.local:8080/apps
    ```
 
 3. **Wait, scale back up, and verify**:

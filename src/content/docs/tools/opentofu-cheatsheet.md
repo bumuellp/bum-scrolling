@@ -53,7 +53,7 @@ tofu -chdir=iac apply tfplan
 
 ## 🗄️ Native S3 State Locking Pattern
 
-OpenTofu supports native S3 lockfiles (`use_lockfile = true`) without requiring DynamoDB:
+OpenTofu supports native S3 lockfiles (`use_lockfile = true`) without requiring DynamoDB. This example targets S3-compatible storage outside AWS:
 
 ```hcl
 terraform {
@@ -62,8 +62,16 @@ terraform {
     key                         = "env/prod/terraform.tfstate"
     region                      = "eu-central"
     use_lockfile                = true
+    use_path_style              = true
     skip_credentials_validation = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
     skip_requesting_account_id  = true
+    skip_s3_checksum            = true
+
+    endpoints = {
+      s3 = "https://s3.example.com"
+    }
   }
 }
 ```

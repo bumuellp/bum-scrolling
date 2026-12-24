@@ -122,6 +122,9 @@ wpa_passphrase 'YOUR_SSID' 'YOUR_WIFI_PASSWORD' > /etc/wpa_supplicant/wpa_suppli
 sed -i '1i ctrl_interface=DIR=/run/wpa_supplicant GROUP=netdev\nupdate_config=1\ncountry=<COUNTRY_CODE>\n' /etc/wpa_supplicant/wpa_supplicant-wlan0.conf
 chmod 600 /etc/wpa_supplicant/wpa_supplicant-wlan0.conf
 
+# Back up the current network config before replacing it
+cp -a /etc/network/interfaces /etc/network/interfaces.bak
+
 cat <<'EOF' > /etc/network/interfaces
 auto lo
 iface lo inet loopback
@@ -171,7 +174,7 @@ Instead of imaging the entire bare-metal NVMe with `dd`, back up the `< 1 MB` Pr
 ssh root@<PROXMOX_IP> 'tar -czf - --ignore-failed-read /etc/network/interfaces /etc/wpa_supplicant /etc/modprobe.d/zfs.conf /etc/modules-load.d/k3s-lxc.conf /etc/kernel/cmdline /etc/apt/sources.list.d /etc/pve' > proxmox-host-etc-backup.tar.gz
 ```
 
-Once your K3s LXC (`200`) is running, use instant ZFS snapshots before any upgrade (`pct snapshot 200 pre-upgrade`).
+Once your K3s LXC (`200`) is running, take an instant ZFS snapshot of its rootfs before any upgrade (`zfs snapshot rpool/data/subvol-200-disk-0@pre-upgrade`). `pct snapshot` does not work while `/srv/llm-models` is bind-mounted; see the [Proxmox cheat sheet](./proxmox-cheatsheet.md) for rollback steps.
 
 ---
 
