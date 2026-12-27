@@ -38,10 +38,12 @@ In your environment repository's `ansible/requirements.yml`:
 collections:
   - name: https://github.com/bumuellp/bumsible.git
     type: git
-    version: main
+    version: v2.0.0
 ```
 
 Install with `ansible-galaxy collection install -r ansible/requirements.yml`, then invoke `bumuellp.bumsible.<role>` from a concise `bootstrap.yml` playbook.
+
+Pin a release tag instead of `main`, because a new major version can rename variables. Since v2.0.0, every variable starts with the name of its role, for example `host_security_ssh_port`. The [changelog](https://github.com/bumuellp/bumsible/blob/main/CHANGELOG.md) lists the old and new names.
 
 ---
 
